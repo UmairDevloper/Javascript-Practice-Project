@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow - Task Management</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header class="page-header">
+            <div>
+                <h1>TaskFlow</h1>
+                <p>Manage your tasks and stay productive.</p>
+            </div>
+        </header>
+
+        <!-- CREATE TASK -->
+        <section class="form-card">
+            <h2>Create New Task</h2>
+
+            <form class="task-form">
+
+                <label for="title">Title</label>
+                <input
+                    type="text"
+                    id="title"
+                    placeholder="Enter task title"
+                    required
+                >
+
+                <label for="description">Description</label>
+                <textarea
+                    id="description"
+                    placeholder="Enter task description"
+                    required
+                ></textarea>
+
+                <label for="category">Category</label>
+                <select id="category" required>
+                    <option value="">Choose category</option>
+                    <option value="learning">Learning</option>
+                    <option value="todo">Todo</option>
+                    <option value="practice">Practice</option>
+                    <option value="reading">Reading</option>
+                </select>
+
+                <label for="priority">Priority</label>
+                <select id="priority" required>
+                    <option value="">Choose priority</option>
+                    <option value="high">High</option>
+                    <option value="low">Low</option>
+                </select>
+
+                <label for="progress">Progress</label>
+                <select id="progress" required>
+                    <option value="">Choose progress</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                </select>
+
+                <button type="submit" class="create-btn">
+                    + Create Task
+                </button>
+
+            </form>
+        </section>
+
+
+        <!-- SEARCH AND SORT TOOLBAR -->
+        <section class="task-toolbar">
+
+            <div class="search-box">
+                <input
+                    type="text"
+                    id="searchTitle"
+                    placeholder="Search tasks by title..."
+                >
+
+                <select id="searchProgress">
+                    <option value="">All Progress</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                </select>
+            </div>
+
+            <!-- SORT ICON AND DROPDOWN -->
+            <div class="sort-wrapper">
+
+                <button
+                    type="button"
+                    class="sort-icon-btn"
+                    id="sortToggle"
+                    aria-label="Sort tasks"
+                    aria-expanded="false"
+                    aria-controls="sortMenu"
+                    title="Sort tasks"
+                >
+                    <!-- Sort SVG icon -->
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="22"
+                        height="22"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 6h16"></path>
+                        <path d="M7 12h10"></path>
+                        <path d="M10 18h4"></path>
+                    </svg>
+                </button>
+
+                <div class="sort-menu" id="sortMenu" hidden>
+
+                    <p class="sort-heading">Sort Tasks</p>
+
+                    <button type="button" data-sort="priority-asc">
+                        Priority: Low to High
+                    </button>
+
+                    <button type="button" data-sort="priority-desc">
+                        Priority: High to Low
+                    </button>
+
+                    <div class="menu-divider"></div>
+
+                    <button type="button" data-sort="date-desc">
+                        Date: Newest First
+                    </button>
+
+                    <button type="button" data-sort="date-asc">
+                        Date: Oldest First
+                    </button>
+
+                    <div class="menu-divider"></div>
+
+                    <button type="button" data-sort="default">
+                        Default Order
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- TASK DISPLAY -->
+        <section class="task-section">
+
+            <div class="task-heading">
+                <h2>Your Tasks</h2>
+                <span id="taskCount">0 Tasks</span>
+            </div>
+
+            <div class="task-grid" id="taskGrid">
+                <!-- Task cards generated by JavaScript -->
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>
