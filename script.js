@@ -12,67 +12,167 @@ const searchProgress = document.querySelector("#searchProgress");
 const sortToggle = document.querySelector("#sortToggle");
 const sortMenu = document.querySelector("#sortMenu");
 
+// Matches your original HTML class selector.
+// If your button uses id="undoBtn", use "#undoBtn" instead.
+const restoreBtn = document.querySelector(".undoBtn");
+
 // ==========================================
-// 2. TASK DATA
+// 2. CHECK REQUIRED ELEMENTS
 // ==========================================
 
-let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+const requiredElements = [
+  form,
+  taskContainer,
+  taskCount,
+  searchTitle,
+  searchProgress,
+  sortToggle,
+  sortMenu,
+  restoreBtn,
+];
+
+if (requiredElements.some((element) => !element)) {
+  console.error(
+    "Some required HTML elements are missing. Check your selectors.",
+  );
+  throw new Error("TaskFlow initialization failed.");
+}
+
+// ==========================================
+// 3. TASK DATA AND CONFIGURATION
+// ==========================================
+
+const STORAGE_KEY = "tasks";
 
 let currentSort = "default";
+let undoTasks = [];
+
+const priorityValues = {
+  low: 1,
+  high: 2,
+};
 
 // ==========================================
-// 3. SAVE TASKS
+// 4. LOAD TASKS FROM LOCAL STORAGE
 // ==========================================
 
-function saveTasks() {
-  localStorage.setItem("tasks", JSON.stringify(tasks));
-}
+function loadTasks() {
+  try {
+    const storedTasks = localStorage.getItem(STORAGE_KEY);
 
-// ==========================================
-// 4. CREATE TASK
-// ==========================================
-
-function taskRestrictions(task) {
-  const taskExisted = tasks.some(item => 
-    item.title.toLowerCase() === task.title.toLowerCase());
-  
-    if(taskExisted){
-      alert("A task with this title already exists.");
-      return true;
+    if (!storedTasks) {
+      return [];
     }
-    return false;
+
+    const parsedTasks = JSON.parse(storedTasks);
+
+    if (!Array.isArray(parsedTasks)) {
+      throw new Error("Invalid task data.");
+    }
+
+    return parsedTasks;
+  } catch (error) {
+    console.error("Loading tasks failed:", error);
+
+    alert("Unable to load saved tasks.");
+
+    return [];
+  }
 }
+
+let tasks = loadTasks();
+
+// ==========================================
+// 5. SAVE TASKS TO LOCAL STORAGE
+// ==========================================
+
+function saveTasks(updatedTasks = tasks) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
+
+    return true;
+  } catch (error) {
+    console.error("Saving tasks failed:", error);
+
+    alert("Unable to save tasks. Check browser storage.");
+
+    return false;
+  }
+}
+
+// ==========================================
+// 6. TASK VALIDATION
+// ==========================================
+
+function taskRestrictions(task, currentTaskId = null) {
+  const duplicate = tasks.some(
+    (item) =>
+      item.id !== currentTaskId &&
+      item.title.toLowerCase() === task.title.toLowerCase(),
+  );
+
+  if (duplicate) {
+    alert("A task with this title already exists.");
+    return true;
+  }
+
+  return false;
+}
+
+// ==========================================
+// 7. CREATE TASK
+// ==========================================
 
 form.addEventListener("submit", function (event) {
   event.preventDefault();
 
-  const task = {
-    id: crypto.randomUUID(),
+  try {
+    const task = {
+      id: crypto.randomUUID(),
 
-    title: document.querySelector("#title").value.trim(),
+      title: document.querySelector("#title").value.trim(),
 
-    description: document.querySelector("#description").value.trim(),
+      description: document.querySelector("#description").value.trim(),
 
-    category: document.querySelector("#category").value,
+      category: document.querySelector("#category").value,
 
-    priority: document.querySelector("#priority").value,
+      priority: document.querySelector("#priority").value,
 
-    progress: document.querySelector("#progress").value,
+      progress: document.querySelector("#progress").value,
 
-    createdAt: Date.now(),
-  };
+      createdAt: Date.now(),
+    };
 
-  if (taskRestrictions(task)) {
-    return
+    if (!task.title) {
+      alert("Please enter a task title.");
+      return;
+    }
+
+    if (taskRestrictions(task)) {
+      return;
+    }
+
+    const updatedTasks = [...tasks, task];
+
+    // Update state only if saving succeeds.
+    if (!saveTasks(updatedTasks)) {
+      return;
+    }
+
+    tasks = updatedTasks;
+
+    form.reset();
+
+    updateDisplay();
+  } catch (error) {
+    console.error("Task creation failed:", error);
+
+    alert("Unable to create task.");
   }
-  tasks.push(task);
-  saveTasks();
-  form.reset();
-  updateDisplay();
 });
 
 // ==========================================
-// 5. SEARCH TASKS
+// 8. SEARCH TASKS
 // ==========================================
 
 function searchTasks() {
@@ -80,7 +180,7 @@ function searchTasks() {
 
   const progress = searchProgress.value;
 
-  return tasks.filter(function (task) {
+  return tasks.filter((task) => {
     const titleMatch = task.title.toLowerCase().includes(title);
 
     const progressMatch = progress === "" || task.progress === progress;
@@ -90,57 +190,62 @@ function searchTasks() {
 }
 
 // ==========================================
-// 6. SORT TASKS
+// 9. SORT TASKS
 // ==========================================
 
 function sortTasks(taskList) {
-  const priorityValues = {
-    low: 1,
-    high: 2,
-  };
+  const sortedTasks = [...taskList];
 
   switch (currentSort) {
     case "priority-asc":
-      return taskList.toSorted(
+      return sortedTasks.sort(
         (a, b) => priorityValues[a.priority] - priorityValues[b.priority],
       );
 
     case "priority-desc":
-      return taskList.toSorted(
+      return sortedTasks.sort(
         (a, b) => priorityValues[b.priority] - priorityValues[a.priority],
       );
 
     case "date-desc":
-      return taskList.toSorted((a, b) => b.createdAt - a.createdAt);
+      return sortedTasks.sort((a, b) => b.createdAt - a.createdAt);
 
     case "date-asc":
-      return taskList.toSorted((a, b) => a.createdAt - b.createdAt);
-
     default:
-      return taskList.toSorted((a, b) => a.createdAt - b.createdAt);
+      return sortedTasks.sort((a, b) => a.createdAt - b.createdAt);
   }
 }
 
 // ==========================================
-// 7. UPDATE DISPLAY
+// 10. UPDATE DISPLAY
 // ==========================================
 
 function updateDisplay() {
-  const filteredTasks = searchTasks();
+  try {
+    const filteredTasks = searchTasks();
 
-  const sortedTasks = sortTasks(filteredTasks);
+    const sortedTasks = sortTasks(filteredTasks);
 
-  displayTasks(sortedTasks);
+    displayTasks(sortedTasks);
+  } catch (error) {
+    console.error("Display update failed:", error);
+  }
 }
 
 // ==========================================
-// 8. DISPLAY TASKS
+// 11. DISPLAY TASKS
 // ==========================================
 
 function displayTasks(taskList) {
   taskContainer.innerHTML = "";
 
-  taskCount.textContent = `${taskList.length} ${taskList.length === 1 ? "Task" : "Tasks"}`;
+  const fragment = document.createDocumentFragment();
+
+  taskCount.textContent = `${taskList.length} ${
+    taskList.length === 1 ? "Task" : "Tasks"
+  }`;
+
+  // EMPTY STATE
 
   if (taskList.length === 0) {
     const emptyMessage = document.createElement("div");
@@ -157,10 +262,14 @@ function displayTasks(taskList) {
 
     emptyMessage.append(heading, description);
 
-    taskContainer.appendChild(emptyMessage);
+    fragment.appendChild(emptyMessage);
+
+    taskContainer.appendChild(fragment);
 
     return;
   }
+
+  // CREATE TASK CARDS
 
   taskList.forEach(function (task) {
     const card = document.createElement("div");
@@ -179,7 +288,10 @@ function displayTasks(taskList) {
 
     const status = document.createElement("span");
 
-    status.classList.add("status-badge", task.progress);
+    status.classList.add(
+      "status-badge",
+      task.progress.toLowerCase().replace(/\s+/g, "-"),
+    );
 
     status.textContent = task.progress;
 
@@ -253,71 +365,182 @@ function displayTasks(taskList) {
 
     actions.append(editButton, deleteButton);
 
-    // ADD EVERYTHING TO CARD
-
     card.append(header, description, meta, date, actions);
 
-    taskContainer.appendChild(card);
+    fragment.appendChild(card);
   });
+
+  taskContainer.appendChild(fragment);
 }
 
 // ==========================================
-// 9. EDIT AND DELETE TASKS
+// 12. DELETE TASK
 // ==========================================
 
-taskContainer.addEventListener("click", function (event) {
-  const button = event.target.closest("button[data-action]");
+function deleteTask(taskId) {
+  try {
+    const task = tasks.find((item) => item.id === taskId);
 
-  if (!button) return;
+    if (!task) {
+      throw new Error("Task not found.");
+    }
 
-  const taskId = button.dataset.id;
-
-  const action = button.dataset.action;
-
-  const task = tasks.find((item) => item.id === taskId);
-
-  if (!task) return;
-
-  // DELETE
-
-  if (action === "delete") {
     const confirmation = confirm("Are you sure you want to delete this task?");
 
     if (!confirmation) return;
 
-    tasks = tasks.filter((item) => item.id !== taskId);
+    const updatedTasks = tasks.filter((item) => item.id !== taskId);
 
-    saveTasks();
+    // Save first. Do not change application state if saving fails.
+    if (!saveTasks(updatedTasks)) {
+      return;
+    }
+
+    // Save the deleted task for undo.
+    undoTasks.push(task);
+
+    // Limit undo history to the latest 10 deletions.
+    if (undoTasks.length > 10) {
+      undoTasks.shift();
+    }
+
+    tasks = updatedTasks;
 
     updateDisplay();
+  } catch (error) {
+    console.error("Delete operation failed:", error);
+
+    alert("Unable to delete this task.");
   }
+}
 
-  // EDIT
+// ==========================================
+// 13. EDIT TASK
+// ==========================================
 
-  if (action === "edit") {
+function editTask(taskId) {
+  try {
+    const task = tasks.find((item) => item.id === taskId);
+
+    if (!task) {
+      throw new Error("Task not found.");
+    }
+
     const updatedTitle = prompt("Enter updated title:", task.title);
 
-    if (updatedTitle === null || updatedTitle.trim() === "") return;
+    if (updatedTitle === null) return;
+
+    if (updatedTitle.trim() === "") {
+      alert("Title cannot be empty.");
+      return;
+    }
 
     const updatedDescription = prompt(
       "Enter updated description:",
       task.description,
     );
 
-    if (updatedDescription === null || updatedDescription.trim() === "") return;
+    if (updatedDescription === null) return;
 
-    task.title = updatedTitle.trim();
+    const updatedTask = {
+      ...task,
+      title: updatedTitle.trim(),
+      description: updatedDescription.trim(),
+    };
 
-    task.description = updatedDescription.trim();
+    if (taskRestrictions(updatedTask, taskId)) {
+      return;
+    }
 
-    saveTasks();
+    const updatedTasks = tasks.map((item) =>
+      item.id === taskId ? updatedTask : item,
+    );
+
+    if (!saveTasks(updatedTasks)) {
+      return;
+    }
+
+    tasks = updatedTasks;
 
     updateDisplay();
+  } catch (error) {
+    console.error("Edit operation failed:", error);
+
+    alert("Unable to edit this task.");
+  }
+}
+
+// ==========================================
+// 14. EVENT DELEGATION
+// ==========================================
+
+taskContainer.addEventListener("click", function (event) {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button || !taskContainer.contains(button)) {
+    return;
+  }
+
+  const taskId = button.dataset.id;
+
+  const action = button.dataset.action;
+
+  if (action === "delete") {
+    deleteTask(taskId);
+  }
+
+  if (action === "edit") {
+    editTask(taskId);
   }
 });
 
 // ==========================================
-// 10. SEARCH EVENT LISTENERS
+// 15. UNDO DELETE
+// ==========================================
+
+function undoDelete() {
+  try {
+    if (undoTasks.length === 0) {
+      alert("No task available to restore.");
+      return;
+    }
+
+    // Read the last deleted task without removing it yet.
+    const restoredTask = undoTasks[undoTasks.length - 1];
+
+    // Prevent accidental duplicate IDs.
+    const alreadyExists = tasks.some((item) => item.id === restoredTask.id);
+
+    if (alreadyExists) {
+      throw new Error("This task already exists.");
+    }
+
+    const updatedTasks = [...tasks, restoredTask];
+
+    // Persist before modifying the arrays.
+    if (!saveTasks(updatedTasks)) {
+      return;
+    }
+
+    tasks = updatedTasks;
+
+    // Remove from undo history only after successful saving.
+    undoTasks.pop();
+
+    updateDisplay();
+
+    console.log("Task restored successfully:", restoredTask);
+  } catch (error) {
+    console.error("Undo operation failed:", error);
+
+    alert("Unable to restore the deleted task.");
+  }
+}
+
+restoreBtn.addEventListener("click", undoDelete);
+
+// ==========================================
+// 16. SEARCH EVENT LISTENERS
 // ==========================================
 
 searchTitle.addEventListener("input", updateDisplay);
@@ -325,7 +548,7 @@ searchTitle.addEventListener("input", updateDisplay);
 searchProgress.addEventListener("change", updateDisplay);
 
 // ==========================================
-// 11. OPEN AND CLOSE SORT MENU
+// 17. OPEN AND CLOSE SORT MENU
 // ==========================================
 
 sortToggle.addEventListener("click", function () {
@@ -337,35 +560,35 @@ sortToggle.addEventListener("click", function () {
 });
 
 // ==========================================
-// 12. SELECT SORTING OPTION
+// 18. SELECT SORTING OPTION
 // ==========================================
 
 sortMenu.addEventListener("click", function (event) {
   const button = event.target.closest("button[data-sort]");
 
-  if (!button) return;
+  if (!button || !sortMenu.contains(button)) {
+    return;
+  }
 
   currentSort = button.dataset.sort;
 
-  // Highlight selected option
+  // Highlight selected option.
 
   sortMenu.querySelectorAll("button[data-sort]").forEach(function (item) {
     item.classList.toggle("active", item === button);
   });
 
-  // Close dropdown
+  // Close dropdown.
 
   sortMenu.hidden = true;
 
   sortToggle.setAttribute("aria-expanded", "false");
 
-  // Update tasks
-
   updateDisplay();
 });
 
 // ==========================================
-// 13. CLOSE MENU WHEN CLICKING OUTSIDE
+// 19. CLOSE MENU WHEN CLICKING OUTSIDE
 // ==========================================
 
 document.addEventListener("click", function (event) {
@@ -377,7 +600,7 @@ document.addEventListener("click", function (event) {
 });
 
 // ==========================================
-// 14. CLOSE MENU WITH ESCAPE KEY
+// 20. CLOSE MENU WITH ESCAPE KEY
 // ==========================================
 
 document.addEventListener("keydown", function (event) {
@@ -389,7 +612,9 @@ document.addEventListener("keydown", function (event) {
 });
 
 // ==========================================
-// 15. INITIAL DISPLAY
+// 21. INITIAL DISPLAY
 // ==========================================
 
 updateDisplay();
+
+console.log("TaskFlow initialized successfully.");

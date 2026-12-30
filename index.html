@@ -4,171 +4,308 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskFlow - Task Management</title>
+    <meta name="theme-color" content="#111827">
+
+    <title>TaskFlow | Task Management</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="style.css">
+
     <script src="script.js" defer></script>
 </head>
 
 <body>
 
-    <main class="container">
+    <div class="app-layout">
 
-        <header class="page-header">
-            <div>
-                <h1>TaskFlow</h1>
-                <p>Manage your tasks and stay productive.</p>
-            </div>
-        </header>
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
 
-        <!-- CREATE TASK -->
-        <section class="form-card">
-            <h2>Create New Task</h2>
+            <a href="#" class="brand">
+                <span class="brand-icon">✓</span>
+                <span>Task<span class="brand-highlight">Flow</span></span>
+            </a>
 
-            <form class="task-form">
+            <nav class="sidebar-nav">
 
-                <label for="title">Title</label>
-                <input
-                    type="text"
-                    id="title"
-                    placeholder="Enter task title"
-                    required
-                >
+                <p class="nav-heading">WORKSPACE</p>
 
-                <label for="description">Description</label>
-                <textarea
-                    id="description"
-                    placeholder="Enter task description"
-                    required
-                ></textarea>
+                <a href="#tasks" class="nav-link active">
+                    <span class="nav-icon">▦</span>
+                    <span>All Tasks</span>
+                </a>
 
-                <label for="category">Category</label>
-                <select id="category" required>
-                    <option value="">Choose category</option>
-                    <option value="learning">Learning</option>
-                    <option value="todo">Todo</option>
-                    <option value="practice">Practice</option>
-                    <option value="reading">Reading</option>
-                </select>
+                <a href="#tasks" class="nav-link">
+                    <span class="nav-icon">◷</span>
+                    <span>My Workspace</span>
+                </a>
 
-                <label for="priority">Priority</label>
-                <select id="priority" required>
-                    <option value="">Choose priority</option>
-                    <option value="high">High</option>
-                    <option value="low">Low</option>
-                </select>
+                <a href="#create-task" class="nav-link">
+                    <span class="nav-icon">＋</span>
+                    <span>Create Task</span>
+                </a>
 
-                <label for="progress">Progress</label>
-                <select id="progress" required>
-                    <option value="">Choose progress</option>
-                    <option value="pending">Pending</option>
-                    <option value="completed">Completed</option>
-                </select>
+            </nav>
 
-                <button type="submit" class="create-btn">
-                    + Create Task
-                </button>
+            <div class="sidebar-divider"></div>
 
-            </form>
-        </section>
-
-
-        <!-- SEARCH AND SORT TOOLBAR -->
-        <section class="task-toolbar">
-
-            <div class="search-box">
-                <input
-                    type="text"
-                    id="searchTitle"
-                    placeholder="Search tasks by title..."
-                >
-
-                <select id="searchProgress">
-                    <option value="">All Progress</option>
-                    <option value="pending">Pending</option>
-                    <option value="completed">Completed</option>
-                </select>
+            <div class="sidebar-card">
+                <div class="sidebar-card-icon">🚀</div>
+                <h3>Stay Productive!</h3>
+                <p>Small steps every day lead to big achievements.</p>
             </div>
 
-            <!-- SORT ICON AND DROPDOWN -->
-            <div class="sort-wrapper">
+            <div class="sidebar-footer">
+                <span class="online-dot"></span>
+                Your workspace is ready
+            </div>
 
-                <button
-                    type="button"
-                    class="sort-icon-btn"
-                    id="sortToggle"
-                    aria-label="Sort tasks"
-                    aria-expanded="false"
-                    aria-controls="sortMenu"
-                    title="Sort tasks"
-                >
-                    <!-- Sort SVG icon -->
-                    <svg
-                        viewBox="0 0 24 24"
-                        width="22"
-                        height="22"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- TOP HEADER -->
+            <header class="top-header">
+
+                <div>
+                    <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+
+                    <h1>
+                        Welcome to <span>TaskFlow</span> 👋
+                    </h1>
+
+                    <p class="header-subtitle">
+                        Organize your work. Focus on what matters.
+                    </p>
+                </div>
+
+                <div class="date-card">
+                    <span>📅</span>
+                    <span id="currentDate">My Workspace</span>
+                </div>
+
+            </header>
+
+
+            <!-- CREATE TASK SECTION -->
+            <section class="panel create-panel" id="create-task">
+
+                <div class="section-heading">
+                    <div class="heading-icon">＋</div>
+
+                    <div>
+                        <h2>Create New Task</h2>
+                        <p>Add a new task to your workspace.</p>
+                    </div>
+                </div>
+
+
+                <form class="task-form">
+
+                    <div class="form-grid">
+
+                        <!-- TITLE -->
+                        <div class="form-group title-field">
+                            <label for="title">
+                                Task Title <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="title"
+                                placeholder="Enter task title..."
+                                maxlength="80"
+                                required
+                            >
+                        </div>
+
+
+                        <!-- DESCRIPTION -->
+                        <div class="form-group description-field">
+                            <label for="description">Description</label>
+
+                            <input
+                                type="text"
+                                id="description"
+                                placeholder="Describe your task..."
+                                maxlength="250"
+                            >
+                        </div>
+
+
+                        <!-- CATEGORY -->
+                        <div class="form-group">
+                            <label for="category">Category</label>
+
+                            <select id="category" required>
+                                <option value="Learning">Learning</option>
+                                <option value="Todo">Todo</option>
+                                <option value="Practice">Practice</option>
+                                <option value="Reading">Reading</option>
+                            </select>
+                        </div>
+
+
+                        <!-- PRIORITY -->
+                        <div class="form-group">
+                            <label for="priority">Priority</label>
+
+                            <select id="priority" required>
+                                <option value="low">Low</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+
+
+                        <!-- PROGRESS -->
+                        <div class="form-group">
+                            <label for="progress">Progress</label>
+
+                            <select id="progress" required>
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+
+                    <div class="form-actions">
+                        <button type="submit" class="primary-btn">
+                            <span>＋</span> Add Task
+                        </button>
+                    </div>
+
+                </form>
+
+            </section>
+
+
+            <!-- SEARCH AND FILTER -->
+            <section class="toolbar panel">
+
+                <div class="search-box">
+                    <span class="search-icon">⌕</span>
+
+                    <input
+                        type="search"
+                        id="searchTitle"
+                        placeholder="Search tasks by title..."
                     >
-                        <path d="M4 6h16"></path>
-                        <path d="M7 12h10"></path>
-                        <path d="M10 18h4"></path>
-                    </svg>
-                </button>
+                </div>
 
-                <div class="sort-menu" id="sortMenu" hidden>
 
-                    <p class="sort-heading">Sort Tasks</p>
+                <div class="filter-box">
+                    <span>☷</span>
 
-                    <button type="button" data-sort="priority-asc">
-                        Priority: Low to High
+                    <select id="searchProgress">
+                        <option value="">All Progress</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+
+
+                <!-- SORT DROPDOWN -->
+                <div class="sort-wrapper">
+
+                    <button
+                        type="button"
+                        id="sortToggle"
+                        class="sort-toggle"
+                        aria-expanded="false"
+                    >
+                        <span>⇅</span>
+                        Sort Tasks
+                        <span class="dropdown-arrow">⌄</span>
                     </button>
 
-                    <button type="button" data-sort="priority-desc">
-                        Priority: High to Low
-                    </button>
 
-                    <div class="menu-divider"></div>
+                    <div class="sort-menu" id="sortMenu" hidden>
 
-                    <button type="button" data-sort="date-desc">
-                        Date: Newest First
-                    </button>
+                        <button type="button" data-sort="default" class="active">
+                            Oldest First
+                        </button>
 
-                    <button type="button" data-sort="date-asc">
-                        Date: Oldest First
-                    </button>
+                        <button type="button" data-sort="date-desc">
+                            Newest First
+                        </button>
 
-                    <div class="menu-divider"></div>
+                        <button type="button" data-sort="priority-asc">
+                            Priority (Low → High)
+                        </button>
 
-                    <button type="button" data-sort="default">
-                        Default Order
-                    </button>
+                        <button type="button" data-sort="priority-desc">
+                            Priority (High → Low)
+                        </button>
+
+                    </div>
 
                 </div>
 
-            </div>
 
-        </section>
+                <!-- UNDO BUTTON -->
+                <button type="button" class="undoBtn">
+                    <span>↶</span>
+                    Undo Delete
+                </button>
+
+            </section>
 
 
-        <!-- TASK DISPLAY -->
-        <section class="task-section">
+            <!-- TASK LIST -->
+            <section class="tasks-section" id="tasks">
 
-            <div class="task-heading">
-                <h2>Your Tasks</h2>
-                <span id="taskCount">0 Tasks</span>
-            </div>
+                <div class="tasks-heading">
 
-            <div class="task-grid" id="taskGrid">
-                <!-- Task cards generated by JavaScript -->
-            </div>
+                    <div>
+                        <h2>Your Tasks</h2>
+                        <p>Keep track of everything you need to do.</p>
+                    </div>
 
-        </section>
+                    <div class="task-count-badge" id="taskCount">
+                        0 Tasks
+                    </div>
 
-    </main>
+                </div>
+
+
+                <!-- TASK CARDS ARE RENDERED HERE BY JAVASCRIPT -->
+                <div id="taskGrid" class="task-grid"></div>
+
+            </section>
+
+
+            <!-- FOOTER -->
+            <footer class="main-footer">
+                <p>TaskFlow © 2026. Stay focused. Get things done.</p>
+            </footer>
+
+        </main>
+
+    </div>
+
+
+    <!-- OPTIONAL DATE DISPLAY -->
+    <script>
+        const dateElement = document.querySelector("#currentDate");
+
+        dateElement.textContent = new Date().toLocaleDateString(
+            "en-US",
+            {
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+            }
+        );
+    </script>
 
 </body>
 </html>
