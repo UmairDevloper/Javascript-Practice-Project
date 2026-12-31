@@ -6,45 +6,62 @@ const form = document.querySelector(".task-form");
 const taskContainer = document.querySelector("#taskGrid");
 const taskCount = document.querySelector("#taskCount");
 
+const titleInput = document.querySelector("#title");
+const descriptionInput = document.querySelector("#description");
+const categoryInput = document.querySelector("#category");
+const priorityInput = document.querySelector("#priority");
+const progressInput = document.querySelector("#progress");
+
 const searchTitle = document.querySelector("#searchTitle");
 const searchProgress = document.querySelector("#searchProgress");
 
 const sortToggle = document.querySelector("#sortToggle");
 const sortMenu = document.querySelector("#sortMenu");
 
-// Matches your original HTML class selector.
-// If your button uses id="undoBtn", use "#undoBtn" instead.
 const restoreBtn = document.querySelector(".undoBtn");
 
+const loadingState = document.querySelector("#loadingState");
+const apiError = document.querySelector("#apiError");
+
+const submitButton = form?.querySelector('[type="submit"]');
+
 // ==========================================
-// 2. CHECK REQUIRED ELEMENTS
+// 2. CHECK REQUIRED HTML ELEMENTS
 // ==========================================
 
 const requiredElements = [
   form,
   taskContainer,
   taskCount,
+  titleInput,
+  descriptionInput,
+  categoryInput,
+  priorityInput,
+  progressInput,
   searchTitle,
   searchProgress,
   sortToggle,
   sortMenu,
   restoreBtn,
+  loadingState,
+  apiError,
 ];
 
 if (requiredElements.some((element) => !element)) {
-  console.error(
-    "Some required HTML elements are missing. Check your selectors.",
-  );
+  console.error("Some required HTML elements are missing.");
   throw new Error("TaskFlow initialization failed.");
 }
 
 // ==========================================
-// 3. TASK DATA AND CONFIGURATION
+// 3. CONFIGURATION AND APPLICATION STATE
 // ==========================================
 
-const STORAGE_KEY = "tasks";
+const API_URL = "http://localhost:3000/tasks";
+
+let tasks = [];
 
 let currentSort = "default";
+
 let undoTasks = [];
 
 const priorityValues = {
@@ -52,64 +69,102 @@ const priorityValues = {
   high: 2,
 };
 
+const MAX_UNDO_HISTORY = 10;
+
 // ==========================================
-// 4. LOAD TASKS FROM LOCAL STORAGE
+// 4. API REQUEST HELPER
 // ==========================================
 
-function loadTasks() {
-  try {
-    const storedTasks = localStorage.getItem(STORAGE_KEY);
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
 
-    if (!storedTasks) {
-      return [];
-    }
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
 
-    const parsedTasks = JSON.parse(storedTasks);
-
-    if (!Array.isArray(parsedTasks)) {
-      throw new Error("Invalid task data.");
-    }
-
-    return parsedTasks;
-  } catch (error) {
-    console.error("Loading tasks failed:", error);
-
-    alert("Unable to load saved tasks.");
-
-    return [];
+  if (!response.ok) {
+    throw new Error(`HTTP Error: ${response.status}`);
   }
-}
 
-let tasks = loadTasks();
-
-// ==========================================
-// 5. SAVE TASKS TO LOCAL STORAGE
-// ==========================================
-
-function saveTasks(updatedTasks = tasks) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
-
-    return true;
-  } catch (error) {
-    console.error("Saving tasks failed:", error);
-
-    alert("Unable to save tasks. Check browser storage.");
-
-    return false;
+  // DELETE requests do not need a response body.
+  if (options.method === "DELETE" || response.status === 204) {
+    return null;
   }
+
+  // Read response as text first.
+  const responseText = await response.text();
+
+  return responseText ? JSON.parse(responseText) : null;
 }
 
 // ==========================================
-// 6. TASK VALIDATION
+// 5. API ERROR HANDLING
+// ==========================================
+
+function showApiError(message) {
+  apiError.textContent = message;
+  apiError.hidden = false;
+}
+
+function clearApiError() {
+  apiError.textContent = "";
+  apiError.hidden = true;
+}
+
+// ==========================================
+// 6. LOAD TASKS FROM API (GET)
+// ==========================================
+
+async function loadTasks() {
+  loadingState.hidden = false;
+  taskContainer.hidden = true;
+
+  clearApiError();
+
+  try {
+    const response = await apiRequest(API_URL);
+
+    if (!Array.isArray(response)) {
+      throw new Error("Invalid task data received from server.");
+    }
+
+    tasks = response;
+
+    updateDisplay();
+
+    console.log("Tasks loaded successfully:", tasks);
+  } catch (error) {
+    console.error("Failed to load tasks:", error);
+
+    tasks = [];
+
+    updateDisplay();
+
+    showApiError(
+      "Unable to load tasks. Please check whether JSON Server is running.",
+    );
+  } finally {
+    loadingState.hidden = true;
+    taskContainer.hidden = false;
+  }
+}
+
+// ==========================================
+// 7. TASK VALIDATION
 // ==========================================
 
 function taskRestrictions(task, currentTaskId = null) {
-  const duplicate = tasks.some(
-    (item) =>
-      item.id !== currentTaskId &&
-      item.title.toLowerCase() === task.title.toLowerCase(),
-  );
+  const duplicate = tasks.some((item) => {
+    const sameId = String(item.id) === String(currentTaskId);
+
+    const sameTitle =
+      item.title.trim().toLowerCase() === task.title.trim().toLowerCase();
+
+    return !sameId && sameTitle;
+  });
 
   if (duplicate) {
     alert("A task with this title already exists.");
@@ -120,25 +175,60 @@ function taskRestrictions(task, currentTaskId = null) {
 }
 
 // ==========================================
-// 7. CREATE TASK
+// 8. CREATE TASK (POST)
 // ==========================================
 
-form.addEventListener("submit", function (event) {
+async function createTask(task) {
+  try {
+    const newTask = await apiRequest(API_URL, {
+      method: "POST",
+      body: JSON.stringify(task),
+    });
+
+    if (!newTask) {
+      throw new Error("Server did not return the created task.");
+    }
+
+    tasks.push(newTask);
+
+    form.reset();
+
+    clearApiError();
+
+    updateDisplay();
+
+    console.log("Task created:", newTask);
+
+    return true;
+  } catch (error) {
+    console.error("Task creation failed:", error);
+
+    showApiError("Unable to create task. Please try again.");
+
+    return false;
+  }
+}
+
+// ==========================================
+// 9. FORM SUBMISSION
+// ==========================================
+
+form.addEventListener("submit", async function (event) {
   event.preventDefault();
+
+  if (submitButton?.disabled) return;
 
   try {
     const task = {
-      id: crypto.randomUUID(),
+      title: titleInput.value.trim(),
 
-      title: document.querySelector("#title").value.trim(),
+      description: descriptionInput.value.trim(),
 
-      description: document.querySelector("#description").value.trim(),
+      category: categoryInput.value,
 
-      category: document.querySelector("#category").value,
+      priority: priorityInput.value,
 
-      priority: document.querySelector("#priority").value,
-
-      progress: document.querySelector("#progress").value,
+      progress: progressInput.value,
 
       createdAt: Date.now(),
     };
@@ -152,27 +242,214 @@ form.addEventListener("submit", function (event) {
       return;
     }
 
-    const updatedTasks = [...tasks, task];
-
-    // Update state only if saving succeeds.
-    if (!saveTasks(updatedTasks)) {
-      return;
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Adding...";
     }
 
-    tasks = updatedTasks;
-
-    form.reset();
-
-    updateDisplay();
+    await createTask(task);
   } catch (error) {
-    console.error("Task creation failed:", error);
+    console.error("Form submission failed:", error);
 
-    alert("Unable to create task.");
+    showApiError("Something went wrong while creating your task.");
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.innerHTML = "<span>＋</span> Add Task";
+    }
   }
 });
 
 // ==========================================
-// 8. SEARCH TASKS
+// 10. UPDATE TASK (PATCH)
+// ==========================================
+
+async function updateTask(taskId, updatedData) {
+  try {
+    const updatedTask = await apiRequest(
+      `${API_URL}/${encodeURIComponent(taskId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(updatedData),
+      },
+    );
+
+    const taskIndex = tasks.findIndex(
+      (task) => String(task.id) === String(taskId),
+    );
+
+    if (taskIndex === -1) {
+      throw new Error("Task not found in application state.");
+    }
+
+    tasks[taskIndex] = updatedTask || {
+      ...tasks[taskIndex],
+      ...updatedData,
+    };
+
+    clearApiError();
+
+    updateDisplay();
+
+    console.log("Task updated:", tasks[taskIndex]);
+
+    return true;
+  } catch (error) {
+    console.error("Task update failed:", error);
+
+    showApiError("Unable to update task. Please try again.");
+
+    return false;
+  }
+}
+
+// ==========================================
+// 11. EDIT TASK
+// ==========================================
+
+async function editTask(taskId) {
+  try {
+    const task = tasks.find((item) => String(item.id) === String(taskId));
+
+    if (!task) {
+      throw new Error("Task not found.");
+    }
+
+    const updatedTitle = prompt("Enter updated title:", task.title);
+
+    if (updatedTitle === null) return;
+
+    if (updatedTitle.trim() === "") {
+      alert("Title cannot be empty.");
+      return;
+    }
+
+    const updatedDescription = prompt(
+      "Enter updated description:",
+      task.description || "",
+    );
+
+    if (updatedDescription === null) return;
+
+    const updatedData = {
+      title: updatedTitle.trim(),
+      description: updatedDescription.trim(),
+    };
+
+    const updatedTask = {
+      ...task,
+      ...updatedData,
+    };
+
+    if (taskRestrictions(updatedTask, taskId)) {
+      return;
+    }
+
+    await updateTask(taskId, updatedData);
+  } catch (error) {
+    console.error("Edit operation failed:", error);
+
+    showApiError("Unable to edit this task.");
+  }
+}
+
+// ==========================================
+// 12. DELETE TASK (DELETE)
+// ==========================================
+
+async function deleteTask(taskId) {
+  try {
+    const task = tasks.find((item) => String(item.id) === String(taskId));
+
+    if (!task) {
+      throw new Error("Task not found.");
+    }
+
+    const confirmation = confirm("Are you sure you want to delete this task?");
+
+    if (!confirmation) return;
+
+    await apiRequest(`${API_URL}/${encodeURIComponent(taskId)}`, {
+      method: "DELETE",
+    });
+
+    // Store task for undo only after API deletion succeeds.
+    undoTasks.push(task);
+
+    if (undoTasks.length > MAX_UNDO_HISTORY) {
+      undoTasks.shift();
+    }
+
+    tasks = tasks.filter((item) => String(item.id) !== String(taskId));
+
+    clearApiError();
+
+    updateDisplay();
+
+    console.log("Task deleted:", task);
+  } catch (error) {
+    console.error("Delete operation failed:", error);
+
+    showApiError("Unable to delete this task. Please try again.");
+  }
+}
+
+// ==========================================
+// 13. UNDO DELETE (POST)
+// ==========================================
+
+async function undoDelete() {
+  try {
+    if (undoTasks.length === 0) {
+      alert("No task available to restore.");
+      return;
+    }
+
+    // Get the most recently deleted task.
+    const restoredTask = undoTasks[undoTasks.length - 1];
+
+    // Check whether this ID already exists.
+    const alreadyExists = tasks.some(
+      (item) => String(item.id) === String(restoredTask.id),
+    );
+
+    if (alreadyExists) {
+      throw new Error("This task already exists.");
+    }
+
+    // Send deleted task back to the server.
+    // Preserve its original ID.
+    const serverTask = await apiRequest(API_URL, {
+      method: "POST",
+      body: JSON.stringify(restoredTask),
+    });
+
+    if (!serverTask) {
+      throw new Error("Server did not return the restored task.");
+    }
+
+    // Update local state after successful API response.
+    tasks.push(serverTask);
+
+    // Remove from undo history only after successful restoration.
+    undoTasks.pop();
+
+    clearApiError();
+
+    updateDisplay();
+
+    console.log("Task restored:", serverTask);
+  } catch (error) {
+    console.error("Undo operation failed:", error);
+
+    showApiError("Unable to restore the deleted task.");
+  }
+}
+
+restoreBtn.addEventListener("click", undoDelete);
+
+// ==========================================
+// 14. SEARCH TASKS
 // ==========================================
 
 function searchTasks() {
@@ -190,7 +467,7 @@ function searchTasks() {
 }
 
 // ==========================================
-// 9. SORT TASKS
+// 15. SORT TASKS
 // ==========================================
 
 function sortTasks(taskList) {
@@ -210,14 +487,14 @@ function sortTasks(taskList) {
     case "date-desc":
       return sortedTasks.sort((a, b) => b.createdAt - a.createdAt);
 
-    case "date-asc":
+    case "default":
     default:
       return sortedTasks.sort((a, b) => a.createdAt - b.createdAt);
   }
 }
 
 // ==========================================
-// 10. UPDATE DISPLAY
+// 16. UPDATE DISPLAY
 // ==========================================
 
 function updateDisplay() {
@@ -233,7 +510,7 @@ function updateDisplay() {
 }
 
 // ==========================================
-// 11. DISPLAY TASKS
+// 17. DISPLAY TASKS
 // ==========================================
 
 function displayTasks(taskList) {
@@ -241,9 +518,7 @@ function displayTasks(taskList) {
 
   const fragment = document.createDocumentFragment();
 
-  taskCount.textContent = `${taskList.length} ${
-    taskList.length === 1 ? "Task" : "Tasks"
-  }`;
+  taskCount.textContent = `${taskList.length} ${taskList.length === 1 ? "Task" : "Tasks"}`;
 
   // EMPTY STATE
 
@@ -288,10 +563,9 @@ function displayTasks(taskList) {
 
     const status = document.createElement("span");
 
-    status.classList.add(
-      "status-badge",
-      task.progress.toLowerCase().replace(/\s+/g, "-"),
-    );
+    const statusClass = task.progress.toLowerCase().replace(/\s+/g, "-");
+
+    status.classList.add("status-badge", statusClass);
 
     status.textContent = task.progress;
 
@@ -303,7 +577,7 @@ function displayTasks(taskList) {
 
     description.classList.add("task-description");
 
-    description.textContent = task.description;
+    description.textContent = task.description || "No description provided.";
 
     // CATEGORY AND PRIORITY
 
@@ -331,7 +605,7 @@ function displayTasks(taskList) {
 
     date.classList.add("task-date");
 
-    date.textContent = `Created: ${new Date(task.createdAt).toLocaleString()}`;
+    date.textContent = `Created: ${new Date(Number(task.createdAt)).toLocaleString()}`;
 
     // ACTION BUTTONS
 
@@ -374,107 +648,10 @@ function displayTasks(taskList) {
 }
 
 // ==========================================
-// 12. DELETE TASK
+// 18. EVENT DELEGATION
 // ==========================================
 
-function deleteTask(taskId) {
-  try {
-    const task = tasks.find((item) => item.id === taskId);
-
-    if (!task) {
-      throw new Error("Task not found.");
-    }
-
-    const confirmation = confirm("Are you sure you want to delete this task?");
-
-    if (!confirmation) return;
-
-    const updatedTasks = tasks.filter((item) => item.id !== taskId);
-
-    // Save first. Do not change application state if saving fails.
-    if (!saveTasks(updatedTasks)) {
-      return;
-    }
-
-    // Save the deleted task for undo.
-    undoTasks.push(task);
-
-    // Limit undo history to the latest 10 deletions.
-    if (undoTasks.length > 10) {
-      undoTasks.shift();
-    }
-
-    tasks = updatedTasks;
-
-    updateDisplay();
-  } catch (error) {
-    console.error("Delete operation failed:", error);
-
-    alert("Unable to delete this task.");
-  }
-}
-
-// ==========================================
-// 13. EDIT TASK
-// ==========================================
-
-function editTask(taskId) {
-  try {
-    const task = tasks.find((item) => item.id === taskId);
-
-    if (!task) {
-      throw new Error("Task not found.");
-    }
-
-    const updatedTitle = prompt("Enter updated title:", task.title);
-
-    if (updatedTitle === null) return;
-
-    if (updatedTitle.trim() === "") {
-      alert("Title cannot be empty.");
-      return;
-    }
-
-    const updatedDescription = prompt(
-      "Enter updated description:",
-      task.description,
-    );
-
-    if (updatedDescription === null) return;
-
-    const updatedTask = {
-      ...task,
-      title: updatedTitle.trim(),
-      description: updatedDescription.trim(),
-    };
-
-    if (taskRestrictions(updatedTask, taskId)) {
-      return;
-    }
-
-    const updatedTasks = tasks.map((item) =>
-      item.id === taskId ? updatedTask : item,
-    );
-
-    if (!saveTasks(updatedTasks)) {
-      return;
-    }
-
-    tasks = updatedTasks;
-
-    updateDisplay();
-  } catch (error) {
-    console.error("Edit operation failed:", error);
-
-    alert("Unable to edit this task.");
-  }
-}
-
-// ==========================================
-// 14. EVENT DELEGATION
-// ==========================================
-
-taskContainer.addEventListener("click", function (event) {
+taskContainer.addEventListener("click", async function (event) {
   const button = event.target.closest("button[data-action]");
 
   if (!button || !taskContainer.contains(button)) {
@@ -486,61 +663,16 @@ taskContainer.addEventListener("click", function (event) {
   const action = button.dataset.action;
 
   if (action === "delete") {
-    deleteTask(taskId);
+    await deleteTask(taskId);
   }
 
   if (action === "edit") {
-    editTask(taskId);
+    await editTask(taskId);
   }
 });
 
 // ==========================================
-// 15. UNDO DELETE
-// ==========================================
-
-function undoDelete() {
-  try {
-    if (undoTasks.length === 0) {
-      alert("No task available to restore.");
-      return;
-    }
-
-    // Read the last deleted task without removing it yet.
-    const restoredTask = undoTasks[undoTasks.length - 1];
-
-    // Prevent accidental duplicate IDs.
-    const alreadyExists = tasks.some((item) => item.id === restoredTask.id);
-
-    if (alreadyExists) {
-      throw new Error("This task already exists.");
-    }
-
-    const updatedTasks = [...tasks, restoredTask];
-
-    // Persist before modifying the arrays.
-    if (!saveTasks(updatedTasks)) {
-      return;
-    }
-
-    tasks = updatedTasks;
-
-    // Remove from undo history only after successful saving.
-    undoTasks.pop();
-
-    updateDisplay();
-
-    console.log("Task restored successfully:", restoredTask);
-  } catch (error) {
-    console.error("Undo operation failed:", error);
-
-    alert("Unable to restore the deleted task.");
-  }
-}
-
-restoreBtn.addEventListener("click", undoDelete);
-
-// ==========================================
-// 16. SEARCH EVENT LISTENERS
+// 19. SEARCH EVENT LISTENERS
 // ==========================================
 
 searchTitle.addEventListener("input", updateDisplay);
@@ -548,7 +680,7 @@ searchTitle.addEventListener("input", updateDisplay);
 searchProgress.addEventListener("change", updateDisplay);
 
 // ==========================================
-// 17. OPEN AND CLOSE SORT MENU
+// 20. OPEN AND CLOSE SORT MENU
 // ==========================================
 
 sortToggle.addEventListener("click", function () {
@@ -560,7 +692,7 @@ sortToggle.addEventListener("click", function () {
 });
 
 // ==========================================
-// 18. SELECT SORTING OPTION
+// 21. SELECT SORTING OPTION
 // ==========================================
 
 sortMenu.addEventListener("click", function (event) {
@@ -573,13 +705,11 @@ sortMenu.addEventListener("click", function (event) {
   currentSort = button.dataset.sort;
 
   // Highlight selected option.
-
-  sortMenu.querySelectorAll("button[data-sort]").forEach(function (item) {
+  sortMenu.querySelectorAll("button[data-sort]").forEach((item) => {
     item.classList.toggle("active", item === button);
   });
 
   // Close dropdown.
-
   sortMenu.hidden = true;
 
   sortToggle.setAttribute("aria-expanded", "false");
@@ -588,7 +718,7 @@ sortMenu.addEventListener("click", function (event) {
 });
 
 // ==========================================
-// 19. CLOSE MENU WHEN CLICKING OUTSIDE
+// 22. CLOSE MENU WHEN CLICKING OUTSIDE
 // ==========================================
 
 document.addEventListener("click", function (event) {
@@ -600,7 +730,7 @@ document.addEventListener("click", function (event) {
 });
 
 // ==========================================
-// 20. CLOSE MENU WITH ESCAPE KEY
+// 23. CLOSE MENU WITH ESCAPE KEY
 // ==========================================
 
 document.addEventListener("keydown", function (event) {
@@ -612,9 +742,9 @@ document.addEventListener("keydown", function (event) {
 });
 
 // ==========================================
-// 21. INITIAL DISPLAY
+// 24. INITIALIZE APPLICATION
 // ==========================================
 
-updateDisplay();
+loadTasks();
 
 console.log("TaskFlow initialized successfully.");
